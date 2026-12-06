@@ -124,6 +124,7 @@ import {
     createHeaderRows,
     detailRowsOf,
     elementPosition,
+    featureKeysChanged,
     rowAxisOf,
     scrollingWindow,
     viewChanged,
@@ -2342,8 +2343,16 @@ export function createDataGridEngine<
         const remeasure = heights.forget(before, after);
         if (after.rowsChanged !== before.rowsChanged) {
             const rendered = rendersRows(after.rowsChanged);
-            // rows' data changed, and nothing else did: off screen, there is nothing to do
-            if (!rendered && !changedDetails && !remeasure) return;
+            // rows' data changed off screen, and nothing a feature's parts read did (a range
+            // dropped with its row's key, in the same commit): there is nothing to do
+            if (
+                !rendered &&
+                !changedDetails &&
+                !remeasure &&
+                !featureKeysChanged(features.viewKeys, before, after)
+            ) {
+                return;
+            }
             if (rendered) rowsRevision += 1;
         }
         const sameHeights =

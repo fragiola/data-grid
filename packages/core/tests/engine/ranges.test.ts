@@ -5,10 +5,12 @@ import {
     type Column,
     type CommandEvent,
     cellPart,
+    type GridView,
     type ModelOptions,
     type RangePaste,
     veto,
 } from "../../src";
+import type { CellRangeState } from "../../src/range";
 import { summaryCellPart } from "../../src/summary-rows";
 import type { Features } from "../features";
 import {
@@ -583,6 +585,44 @@ describe("cell ranges by the pointer", () => {
         expect(model.state.selectedRange).toBeNull();
         press(cell, "pointerup", xOf(1), 250);
         expect(engine.get("scroll-position").top).toBeGreaterThan(0);
+    });
+});
+
+/** the range a view carries: the feature's state key, on the view by name */
+const shownRange = (view: GridView<Row>) =>
+    (view as GridView<Row> & CellRangeState).selectedRange;
+
+describe("a range dropped by rows changing off screen", () => {
+    it("reaches the view: the feature's state changed in the commit that rendered no row", () => {
+        const ids = new Map<number, number>();
+        const { model, view, engine } = setup({
+            getRow: (index) => ({ id: ids.get(index) ?? index }),
+            rowKey: (row) => row.id,
+        });
+        model.run("selected-range.set", range([0, 0], [500, 1]));
+        engine.adapter.commit(view());
+        expect(shownRange(view())).toBe(model.state.selectedRange);
+        let published = 0;
+        engine.adapter.subscribe(() => published++);
+        // another row is now at index 500, off screen: the range's focus corner is gone
+        ids.set(500, 99_999);
+        model.run("rows.changed", { start: 500, end: 501 });
+        expect(model.state.selectedRange).toBeNull();
+        expect(published).toBe(1);
+        expect(shownRange(view())).toBeNull();
+    });
+
+    it("renders nothing when the rows that changed off screen leave the range as it is", () => {
+        const { model, view, engine } = setup({ rowKey: (row) => row.id });
+        model.run("selected-range.set", range([0, 0], [500, 1]));
+        engine.adapter.commit(view());
+        const shown = view();
+        let published = 0;
+        engine.adapter.subscribe(() => published++);
+        model.run("rows.changed", { start: 500, end: 501 });
+        expect(model.state.selectedRange).not.toBeNull();
+        expect(published).toBe(0);
+        expect(view()).toBe(shown);
     });
 });
 
