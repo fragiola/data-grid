@@ -1546,6 +1546,11 @@ A review checks:
 
 Every primitive follows the same rules. Tests enforce them; keep it that way.
 
+- **The main entry re-exports the whole core** (`export * from "@fragiola/data-grid"`, Epic #182),
+  as Vue's and Angular's: an app installs and imports one package. Only the columns' types are
+  declared over the core's of the same name (`Column`, `ColumnGroup`, `ColumnOrGroup`: the core's
+  with `ReactNode`); `tests/exports.test.ts` fails on another, and the features stay in their
+  entries (`scripts/check-features.ts`).
 - **`render`, never `asChild`.** `render={<table />}` merges the primitive's props into the
   element; `render={(props, state) => …}` receives them plus the state.
 - **`ref` is a plain prop** (React 19) and is merged with the primitive's own.
@@ -1837,7 +1842,13 @@ an adapter, look here; if two adapters would write it, it moves here.
 
 - `root.ts`: `bindGridRoot(options)` creates the model and the engine from a root's props, binds
   the controlled pieces (`bindControlled`, `controlled.ts`), maps the props onto commands and
-  tells the engine's events; the adapter renders and calls `sync()` after each render.
+  tells the engine's events; the adapter renders and calls `sync()` after each render. **A root
+  that unmounts releases what it bound** (Epic #182): `destroy()` in Vue (`onScopeDispose`) and
+  Angular (`onDestroy`): the props are no longer asked nor told, the engine is destroyed; React
+  cannot tell an unmount from effects cleaned up to run again (StrictMode, a hidden Activity),
+  so its first layout effect calls `rearm()` and its cleanup `release()`: the same silence, the
+  engine pausing (`engine.adapter.follow(false)`) and catching up when rearmed. A model an app
+  kept past the unmount still runs commands; no callback of that root fires, no view is built.
   `GRID_ROOT_PROPS` lists the core's root props (`GridRootProps`), `withoutRootProps(props,
   features)` leaves what goes on the element (the installed features' props off too).
 - `props.ts`: each part's props and state, whatever the framework (`rootPropsOf`,

@@ -14,9 +14,11 @@ import {
     groupKeyOf,
     injectLocalRows,
 } from "../src/local/index";
+import { navigation } from "../src/navigation/index";
 import {
     type Column,
     type ColumnOrGroup,
+    createDataGridRef,
     DATA_GRID,
     type DataGridNode,
     type RowKey,
@@ -673,5 +675,76 @@ describe("no Angular render on a scroll inside the rendered windows, measured he
             // measured heights: the new rows' measures render again
             { axes: "both", rtl: true, crossing: 2 },
         );
+    });
+});
+
+// A cell's content is made once per view that changes its cell (Epic #182): the cell's part is
+// a new object in every view, and the content reads only whether the cell is edited from it. A
+// count of the renderers' calls, never a time.
+describe("a cell's renderer", () => {
+    interface Item {
+        id: number;
+    }
+    const items: Item[] = Array.from({ length: 2_000 }, (_, id) => ({ id }));
+    let calls = 0;
+    const columns: Column<Item, DataGridNode>[] = Array.from(
+        { length: 40 },
+        (_, index) => ({
+            key: `c${index}`,
+            name: `c${index}`,
+            width: 100,
+            renderCell: ({ row }) => {
+                calls += 1;
+                return `${row.id}-${index}`;
+            },
+        }),
+    );
+    const features = [navigation()] as const;
+    const gridRef = createDataGridRef<Item, typeof features>();
+
+    @Component({
+        imports: [DATA_GRID],
+        changeDetection: ChangeDetectionStrategy.OnPush,
+        template: `<div dataGridRoot [rows]="rows" [columns]="columns" [rowHeight]="20" [features]="features" [gridRef]="gridRef">
+            <div dataGridGrid>
+                <div dataGridBody>
+                    <ng-template dataGridRows let-row>
+                        <div [dataGridRow]="row">
+                            <ng-template dataGridCells let-cell>
+                                <div [dataGridCell]="cell"><ng-container *dataGridCellContent /></div>
+                            </ng-template>
+                        </div>
+                    </ng-template>
+                </div>
+            </div>
+        </div>`,
+    })
+    class Counted {
+        readonly rows = items;
+        readonly columns = columns;
+        readonly features = features;
+        readonly gridRef = gridRef;
+    }
+
+    it("runs once per cell for a new view, not twice", async () => {
+        const { container, fixture } = await render(Counted);
+        const grid = gridRef.current;
+        if (!grid) throw new Error("no grid");
+        const cells = container.querySelectorAll(
+            '[data-grid-part="cell"]',
+        ).length;
+        expect(cells).toBeGreaterThan(0);
+        grid.model.run("active-position.set", { rowIndex: 1, columnIndex: 1 });
+        await settled(fixture);
+        calls = 0;
+        let views = 0;
+        grid.engine.adapter.subscribe(() => {
+            views += 1;
+        });
+        grid.model.run("active-position.set", { rowIndex: 2, columnIndex: 1 });
+        await settled(fixture);
+        expect(views).toBe(1);
+        // every cell is handed anew by the view (its `CellInfo`): once each, at most
+        expect(calls).toBeLessThanOrEqual(cells);
     });
 });

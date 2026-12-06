@@ -199,6 +199,70 @@ describe("gridRef", () => {
         expect(screen.getByTestId("status")).toHaveTextContent("5–15");
     });
 
+    it("releases an unmounted root: a model the app kept tells it nothing, its view stays", () => {
+        const onActivePositionChange = vi.fn();
+        const made = createDataGridRef<Person, Features>();
+        const { unmount } = render(
+            <DataGrid.Root
+                features={FEATURES}
+                columns={columns}
+                rows={people}
+                rowHeight={20}
+                gridRef={made}
+                onActivePositionChange={onActivePositionChange}
+            >
+                <DataGrid.Grid>
+                    <DataGrid.Header />
+                    <DataGrid.Body />
+                </DataGrid.Grid>
+            </DataGrid.Root>,
+        );
+        const kept = made.current;
+        if (!kept) throw new Error("no grid");
+        unmount();
+        const shown = kept.engine.adapter.getView();
+        kept.model.run("active-position.set", { rowIndex: 3, columnIndex: 0 });
+        expect(kept.model.state.activePosition?.rowIndex).toBe(3);
+        expect(onActivePositionChange).not.toHaveBeenCalled();
+        expect(kept.engine.adapter.getView()).toBe(shown);
+    });
+
+    it("tells a root its changes under StrictMode: released and rearmed by the simulated unmount", () => {
+        const onActivePositionChange = vi.fn();
+        let gridRef: DataGridRef<Person, Features> | undefined;
+        render(
+            <StrictMode>
+                <App onRef={(ref) => (gridRef = ref)}>
+                    {(ref) => (
+                        <DataGrid.Root
+                            features={FEATURES}
+                            columns={columns}
+                            rows={people}
+                            rowHeight={20}
+                            gridRef={ref}
+                            onActivePositionChange={onActivePositionChange}
+                        >
+                            <DataGrid.Grid>
+                                <DataGrid.Header />
+                                <DataGrid.Body />
+                            </DataGrid.Grid>
+                        </DataGrid.Root>
+                    )}
+                </App>
+            </StrictMode>,
+        );
+        act(() => {
+            gridRef?.current?.model.run("active-position.set", {
+                rowIndex: 2,
+                columnIndex: 1,
+            });
+        });
+        expect(onActivePositionChange).toHaveBeenCalledWith({
+            rowIndex: 2,
+            columnIndex: 1,
+        });
+    });
+
     it("follows a remounted root", () => {
         let gridRef: DataGridRef<Person, Features> | undefined;
         function Remounting() {

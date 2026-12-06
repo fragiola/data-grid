@@ -150,6 +150,40 @@ describe("gridRef", () => {
         expect(gridRef?.current).toBeNull();
     });
 
+    it("releases an unmounted root: a model the app kept tells it nothing, its view stays", async () => {
+        const onActivePositionChange = vi.fn();
+        const made = createDataGridRef<Person, Features>();
+        const { unmount } = renderGrid(() =>
+            h(
+                G.Root,
+                {
+                    features: FEATURES,
+                    columns,
+                    rows: people,
+                    rowHeight: 20,
+                    gridRef: made,
+                    onActivePositionChange,
+                },
+                {
+                    default: () => [
+                        h(G.Grid, null, {
+                            default: () => [h(G.Header), h(G.Body)],
+                        }),
+                    ],
+                },
+            ),
+        );
+        await settled();
+        const kept = made.current;
+        if (!kept) throw new Error("no grid");
+        unmount();
+        const shown = kept.engine.adapter.getView();
+        kept.model.run("active-position.set", { rowIndex: 3, columnIndex: 0 });
+        expect(kept.model.state.activePosition?.rowIndex).toBe(3);
+        expect(onActivePositionChange).not.toHaveBeenCalled();
+        expect(kept.engine.adapter.getView()).toBe(shown);
+    });
+
     it("is the same object across renders", async () => {
         const refs = new Set<DataGridRef<Person, Features>>();
         const tick = ref(0);

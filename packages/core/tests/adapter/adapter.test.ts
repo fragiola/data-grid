@@ -55,6 +55,59 @@ describe("bindGridRoot", () => {
         });
     });
 
+    it("released, asks and tells its props nothing, its engine still; rearmed, catches up", () => {
+        const onActivePositionChange = vi.fn();
+        const onSortChange = vi.fn();
+        const props = {
+            columns,
+            rows: [{ a: 1 }, { a: 2 }, { a: 3 }],
+            features: [navigation()],
+            onActivePositionChange,
+        };
+        const root = bindGridRoot(() => ({ ...props, onSortChange }));
+        root.sync();
+        const { model, engine } = root;
+        const shown = engine.adapter.getView();
+        root.release();
+        // a model the app kept: the command runs, the unmounted root is not told
+        const ran = model.run("active-position.set", {
+            rowIndex: 1,
+            columnIndex: 0,
+        });
+        expect(ran.ok).toBe(true);
+        expect(model.state.activePosition?.rowIndex).toBe(1);
+        expect(onActivePositionChange).not.toHaveBeenCalled();
+        expect(engine.adapter.getView()).toBe(shown);
+        // back (React's effects run again): the engine shows what changed meanwhile
+        root.rearm();
+        expect(engine.adapter.getView().active?.rowIndex).toBe(1);
+        model.run("active-position.set", { rowIndex: 2, columnIndex: 0 });
+        expect(onActivePositionChange).toHaveBeenLastCalledWith({
+            rowIndex: 2,
+            columnIndex: 0,
+        });
+        expect(engine.adapter.getView().active?.rowIndex).toBe(2);
+    });
+
+    it("released, lets a controlled value's commands through; destroyed, is gone for good", () => {
+        const onActivePositionChange = vi.fn();
+        const root = bindGridRoot(() => ({
+            columns,
+            rows: [{ a: 1 }, { a: 2 }],
+            features: [navigation()],
+            activePosition: { rowIndex: 0, columnIndex: 0 },
+            onActivePositionChange,
+        }));
+        root.sync();
+        const { model, engine } = root;
+        const shown = engine.adapter.getView();
+        root.destroy();
+        model.run("active-position.set", { rowIndex: 1, columnIndex: 0 });
+        expect(onActivePositionChange).not.toHaveBeenCalled();
+        expect(model.state.activePosition?.rowIndex).toBe(1);
+        expect(engine.adapter.getView()).toBe(shown);
+    });
+
     it("leaves the root's own props off the element's", () => {
         expect(GRID_ROOT_PROPS).toContain("columns");
         expect(

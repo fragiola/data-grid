@@ -98,6 +98,8 @@ export interface ControlledFlags {
     syncing: boolean;
     /** the root is applying the data props: a controlled value they move is settled after */
     applying: boolean;
+    /** the root is released (unmounted): its guards let every command through, nothing is told */
+    released: boolean;
 }
 
 /**
@@ -110,7 +112,9 @@ export function bindControlled<TRow, TNode, V>(
     spec: ControlledState<TRow, TNode, V>,
 ): Controlled {
     model.use((ctx, next) => {
-        if (!ctx.command.startsWith(spec.prefix)) return next();
+        if (flags.released || !ctx.command.startsWith(spec.prefix)) {
+            return next();
+        }
         const result = next();
         if (
             ctx.dryRun ||
@@ -127,7 +131,11 @@ export function bindControlled<TRow, TNode, V>(
     });
     const sync: Sync<V> = { following: false, carried: null, prop: undefined };
     model.subscribe(({ before, after }) => {
-        if (sync.following || spec.same(spec.read(before), spec.read(after))) {
+        if (
+            flags.released ||
+            sync.following ||
+            spec.same(spec.read(before), spec.read(after))
+        ) {
             return;
         }
         if (spec.prop() !== undefined) {

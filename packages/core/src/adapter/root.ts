@@ -195,6 +195,16 @@ export interface GridRoot<
      * also tells the app a value to start with the grid did not take as given.
      */
     sync(): void;
+    /**
+     * The root is gone, or hidden with its state kept (React's effects cleaned up): its props are
+     * no longer asked nor told, and the engine stops following the model, whatever the app runs
+     * on a model it kept.
+     */
+    release(): void;
+    /** The root is back (React's effects run again): `release()` undone, the engine catching up. */
+    rearm(): void;
+    /** The root is gone for good (Vue, Angular): released, and its engine destroyed. */
+    destroy(): void;
 }
 
 /** Whether the model's source is the one these props give: the same rows, or count and getter. */
@@ -267,7 +277,11 @@ export function bindGridRoot<
         headerRowHeight: initial.headerRowHeight,
         direction: initial.direction,
     });
-    const flags: ControlledFlags = { syncing: false, applying: false };
+    const flags: ControlledFlags = {
+        syncing: false,
+        applying: false,
+        released: false,
+    };
     // each piece guarded on its own commands (the order they are bound in tells uncontrolled
     // changes in that order)
     const bind = <V>(
@@ -364,6 +378,10 @@ export function bindGridRoot<
     };
     let started = false;
     let toldFeatures = false;
+    const release = () => {
+        flags.released = true;
+        engine.adapter.follow(false);
+    };
     return {
         model: model as unknown as DataGridModel<TRow, TNode, TFeatures>,
         engine,
@@ -403,6 +421,15 @@ export function bindGridRoot<
                 for (const piece of controlled) piece.start();
             }
             follow(options, current);
+        },
+        release,
+        rearm() {
+            flags.released = false;
+            engine.adapter.follow(true);
+        },
+        destroy() {
+            release();
+            engine.destroy();
         },
     };
 }

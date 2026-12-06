@@ -402,6 +402,23 @@ const VIEW_KEYS = [
     "measuredDetails",
 ] as const satisfies readonly (keyof GridView)[];
 
+/**
+ * Whether a state key the features' parts read (Epic #141) differs between two views, or two
+ * states: the view carries them by name.
+ */
+export function featureKeysChanged(
+    keys: readonly string[],
+    current: object,
+    next: object,
+): boolean {
+    const shared = current as Record<string, unknown>;
+    const fresh = next as Record<string, unknown>;
+    for (const key of keys) {
+        if (shared[key] !== fresh[key]) return true;
+    }
+    return false;
+}
+
 /** Whether `next` renders anything `current` does not: a new view to publish. */
 export function viewChanged<TRow, TNode>(
     current: GridView<TRow, TNode>,
@@ -415,11 +432,7 @@ export function viewChanged<TRow, TNode>(
     }
     if (VIEW_KEYS.some((key) => current[key] !== next[key])) return true;
     // the state keys the features' parts read (Epic #141)
-    const shared = current as unknown as Record<string, unknown>;
-    const fresh = next as unknown as Record<string, unknown>;
-    for (const key of next.features.viewKeys) {
-        if (shared[key] !== fresh[key]) return true;
-    }
+    if (featureKeysChanged(next.features.viewKeys, current, next)) return true;
     const { expandedRows, renderedRows, active, heldRow } = next;
     // the visible area matters only to an empty grid, and its width to the details on
     // screen (as wide as the view): a resize alone renders nothing else

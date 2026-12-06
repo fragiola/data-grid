@@ -499,6 +499,12 @@ export type EngineLayer =
 
 /** What only an adapter calls. An app never touches it. */
 export interface EngineAdapter<TRow = unknown, TNode = unknown> {
+    /**
+     * Whether the engine follows the model's changes. A root released (unmounted, or hidden with
+     * its state kept) stops it: its view stays as it is. Following again catches up with what
+     * changed meanwhile, as one change.
+     */
+    follow(following: boolean): void;
     /** binds the engine to the scroll container; returns the unbinding (idempotent) */
     attach(viewport: HTMLElement): () => void;
     /** registers a layer's element (the header layer has one per header row); returns the unregistration */

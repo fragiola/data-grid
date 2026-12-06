@@ -47,7 +47,7 @@ const Navigated = typedDataGrid<Person, typeof NAVIGATION>();
 stubViewportSize(400, 235);
 
 /** The grid's parts, as divs or as a table's elements. */
-function parts(table: boolean) {
+function parts(table: boolean, cellAttrs: Record<string, unknown> = {}) {
     const tag = tags(table);
     return () => [
         h(Bare.Grid, { as: tag.grid }, () => [
@@ -68,7 +68,12 @@ function parts(table: boolean) {
                                     cell,
                                 }: {
                                     cell: CellInfo<Person>;
-                                }) => h(Bare.Cell, { cell, as: tag.cell }),
+                                }) =>
+                                    h(Bare.Cell, {
+                                        cell,
+                                        as: tag.cell,
+                                        ...cellAttrs,
+                                    }),
                             }),
                         ]),
                 }),
@@ -78,7 +83,11 @@ function parts(table: boolean) {
 }
 
 /** A grid without features, or with navigation alone. */
-function grid(table: boolean, navigated: boolean) {
+function grid(
+    table: boolean,
+    navigated: boolean,
+    cellAttrs?: Record<string, unknown>,
+) {
     const props = {
         columns,
         rows: people,
@@ -89,9 +98,9 @@ function grid(table: boolean, navigated: boolean) {
         ? h(
               Navigated.Root,
               { ...props, features: NAVIGATION },
-              { default: parts(table) },
+              { default: parts(table, cellAttrs) },
           )
-        : h(Bare.Root, props, { default: parts(table) });
+        : h(Bare.Root, props, { default: parts(table, cellAttrs) });
 }
 
 const gridOf = (container: HTMLElement) =>
@@ -185,3 +194,44 @@ for (const table of [false, true]) {
         });
     });
 }
+
+// A template writes `tabindex`, `colspan`, `rowspan`; the core's props are camelCased. Either
+// spelling is the consumer's attribute, and it wins (AGENTS.md: "a part's `tabIndex` still
+// overrides"), also once the cell is active and the core's tab stop changes.
+describe("a part's attribute in a template's spelling", () => {
+    for (const spelling of ["tabindex", "tabIndex"]) {
+        it(`${spelling} overrides the roving tab stop, the cell active or not`, async () => {
+            const { container, unmount } = renderGrid(() =>
+                grid(false, true, { [spelling]: -1 }),
+            );
+            await settled();
+            expect(cellAt(container, 0, 0)).toHaveAttribute("tabindex", "-1");
+            keyDown(gridOf(container) as HTMLElement, { key: "ArrowDown" });
+            await settled();
+            const active = cellAt(container, 0, 0);
+            expect(active).toHaveAttribute("data-active", "");
+            expect(active).toHaveAttribute("tabindex", "-1");
+            unmount();
+        });
+    }
+
+    for (const [spelling, attribute] of [
+        ["colspan", "colspan"],
+        ["colSpan", "colspan"],
+        ["rowspan", "rowspan"],
+        ["rowSpan", "rowspan"],
+    ] as const) {
+        it(`${spelling} reaches a table's cell once`, async () => {
+            const { container, unmount } = renderGrid(() =>
+                grid(true, false, { [spelling]: 3 }),
+            );
+            await settled();
+            const cell = cellAt(container, 0, 0);
+            expect(cell).toHaveAttribute(attribute, "3");
+            expect(
+                cell.getAttributeNames().filter((name) => name === attribute),
+            ).toHaveLength(1);
+            unmount();
+        });
+    }
+});

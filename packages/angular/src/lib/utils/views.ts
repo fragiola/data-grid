@@ -66,8 +66,7 @@ export interface KeyedItem<R extends ViewRef = ViewRef> {
 export class KeyedViews<R extends ViewRef = ViewRef> {
     private readonly views = new Map<string, R>();
 
-    /** `null`: the views are in no container (their nodes are placed by the caller) */
-    constructor(private readonly container: ViewContainerRef | null) {}
+    constructor(private readonly container: ViewContainerRef) {}
 
     sync(items: readonly KeyedItem<R>[]): void {
         untracked(() => {
@@ -83,26 +82,12 @@ export class KeyedViews<R extends ViewRef = ViewRef> {
                 if (!view) {
                     view = item.create(index);
                     this.views.set(item.key, view);
-                } else if (
-                    this.container &&
-                    this.container.indexOf(view) !== index
-                ) {
+                } else if (this.container.indexOf(view) !== index) {
                     this.container.move(view, index);
                 }
                 item.update?.(view);
             });
         });
-    }
-
-    get(key: string): R | undefined {
-        return this.views.get(key);
-    }
-
-    clear(): void {
-        for (const view of this.views.values()) {
-            view.destroy();
-        }
-        this.views.clear();
     }
 }
 

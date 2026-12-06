@@ -144,6 +144,9 @@ export const Root: DataGridComponent<RootProps, RootSlots> = definePrimitive<
                 view.value = engine.adapter.getView();
             }),
         );
+        // unmounted: a model the app kept no longer asks nor tells this root's props, and its
+        // engine is destroyed
+        onScopeDispose(root.destroy);
         const context: GridContext = { model, engine, view };
         provide(GridKey, context);
         // a grid nested in a cell of another one is not inside the outer one's rows

@@ -124,6 +124,7 @@ import {
     createHeaderRows,
     detailRowsOf,
     elementPosition,
+    featureKeysChanged,
     rowAxisOf,
     scrollingWindow,
     viewChanged,
@@ -518,9 +519,17 @@ export function createDataGridEngine<
         return Math.abs(moved - physical) > 0.5 ? moved : undefined;
     }
 
+    /**
+     * the scroll from the inline start last read (`scrollX`): what a pinned cell registering is
+     * placed by, a read of the DOM for each one a forced layout each (a row of them mounts
+     * between style writes)
+     */
+    let scrolledX = 0;
+
     /** The viewport's scroll from its inline start: right to left, `scrollLeft` mirrored. */
     function scrollX(element: HTMLElement | null): number {
-        return element ? inlineSign(direction) * element.scrollLeft : 0;
+        scrolledX = element ? inlineSign(direction) * element.scrollLeft : 0;
+        return scrolledX;
     }
 
     /** the viewport's own direction as the page lays it out, last read (`readPageDirection`) */
@@ -2288,7 +2297,18 @@ export function createDataGridEngine<
             : null;
     }
 
+    /** a root released (unmounted, or hidden): the model's changes wait for `follow(true)` */
+    let following = true;
+
     const unsubscribeModel = model.subscribe(({ before, after }) => {
+        if (following) followCommit(before, after);
+    });
+
+    /** A committed change of the model: the features', the engine's, then what ends with it. */
+    function followCommit(
+        before: DataGridState<TRow, TNode>,
+        after: DataGridState<TRow, TNode>,
+    ) {
         state = after;
         // the features' own first (Epic #144: a range's presses and drag, a fill's source), so
         // the view the engine builds for the change shows theirs
@@ -2306,7 +2326,7 @@ export function createDataGridEngine<
                 after as DataGridState<unknown, unknown>,
             );
         }
-    });
+    }
 
     /** After a committed change of the model: the engine follows it (the features' before). */
     function followModel(
@@ -2342,8 +2362,16 @@ export function createDataGridEngine<
         const remeasure = heights.forget(before, after);
         if (after.rowsChanged !== before.rowsChanged) {
             const rendered = rendersRows(after.rowsChanged);
-            // rows' data changed, and nothing else did: off screen, there is nothing to do
-            if (!rendered && !changedDetails && !remeasure) return;
+            // rows' data changed off screen, and nothing a feature's parts read did (a range
+            // dropped with its row's key, in the same commit): there is nothing to do
+            if (
+                !rendered &&
+                !changedDetails &&
+                !remeasure &&
+                !featureKeysChanged(features.viewKeys, before, after)
+            ) {
+                return;
+            }
             if (rendered) rowsRevision += 1;
         }
         const sameHeights =
@@ -2457,6 +2485,28 @@ export function createDataGridEngine<
     // ── the adapter ──────────────────────────────────────────────────────────
 
     const adapter: EngineAdapter<TRow, TNode> = {
+        follow(on) {
+            if (following === on) return;
+            following = on;
+            const before = state;
+            const after = model.state;
+            if (!on || after === before) return;
+            // what changed meanwhile, as one change; which rows did is not known: all of them
+            followCommit(
+                before,
+                after.rowsChanged === before.rowsChanged
+                    ? after
+                    : {
+                          ...after,
+                          rowsChanged: {
+                              revision: after.rowsChanged.revision,
+                              start: 0,
+                              end: after.rowCount,
+                          },
+                      },
+            );
+            state = after;
+        },
         attach(element) {
             if (viewport === element && detachViewport) return detachViewport;
             detachViewport?.();
@@ -2636,10 +2686,12 @@ export function createDataGridEngine<
                     );
                 }
             } else if (viewport && committed) {
+                // by the scroll last read, not the DOM's: a scroll since then is its event's,
+                // which places every pinned cell again
                 writeInset(
                     layer,
                     element,
-                    offsetX(committed, viewport),
+                    columnsX.layerOffset(committed.columnBase, scrolledX),
                     inlineStart(direction),
                     committed,
                     endPartFrom(committed),

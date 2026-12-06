@@ -163,6 +163,13 @@ interface RenderOptions<State> {
     children?: (() => VNodeChild) | undefined;
 }
 
+/** The attributes the core's props name in camelCase, by the spelling a template gives them. */
+const HTML_SPELLINGS = {
+    tabindex: "tabIndex",
+    colspan: "colSpan",
+    rowspan: "rowSpan",
+} as const;
+
 /**
  * Renders a primitive's element: merges the consumer's attributes over the primitive's
  * (listeners composed, internal first; classes joined; structural style keys win), puts the
@@ -174,6 +181,15 @@ export function renderElement<State>(
     const { attrs, state, children } = options;
     const { style: structural, ...own } = options.props;
     const { style: consumerStyle, ...external } = attrs;
+    // a template's spelling of a key the core gives camelCased is the same attribute: the
+    // consumer's wins, as its camelCase does
+    for (const key in HTML_SPELLINGS) {
+        if (key in external) {
+            const name = HTML_SPELLINGS[key as keyof typeof HTML_SPELLINGS];
+            if (!(name in external)) external[name] = external[key];
+            delete external[key];
+        }
+    }
     let merged = mergeProps(own, external);
     const consumer = styleObject(consumerStyle);
     for (const key of options.drop ?? []) {

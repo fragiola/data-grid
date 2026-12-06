@@ -11,60 +11,11 @@
 // cell is ever edited; without the column features, nothing resizes, moves, pins or collapses;
 // without the row features, no detail, no group toggling, no row drag, no span, no summary row.
 
-export type {
-    AxisWindow,
-    CellEdit,
-    CellPosition,
-    CellRange,
-    CellSelection,
-    CellState,
-    ColSpanArgs,
-    ColumnOrder,
-    ColumnResizerState,
-    ColumnWidths,
-    DataGridEngine,
-    DataGridFeature,
-    DataGridFeatures,
-    DataGridModel,
-    DetailHeight,
-    EditCellRenderProps,
-    EditDraft,
-    EditingCell,
-    FillDrag,
-    GridDirection,
-    GridState,
-    GroupCellRenderProps,
-    GroupColSpanArgs,
-    GroupLabelState,
-    GroupRow,
-    GroupShow,
-    HeaderCellState,
-    HeaderRowState,
-    PinnedSide,
-    Range,
-    RangeFill,
-    RangePaste,
-    ReorderSide,
-    RowHeight,
-    RowKey,
-    RowKeyGetter,
-    RowMeta,
-    RowMetaGetter,
-    RowMove,
-    RowReorder,
-    RowSelectable,
-    RowSelection,
-    RowState,
-    ScrollAlign,
-    Size,
-    SummaryCellRenderProps,
-    SummaryCellState,
-    SummaryPosition,
-    SummaryRowCounts,
-    SummaryRowState,
-} from "@fragiola/data-grid";
-// a middleware's refusal, and a header cell's default content: an app installs only this package
-export { headerCellContent, veto } from "@fragiola/data-grid";
+// The whole core, so that a React app installs and imports one package. A local export wins over
+// a core name of the same spelling: only the columns' types do (`Column`, `ColumnGroup`,
+// `ColumnOrGroup`: the core's with `ReactNode` as their node), and tests/exports.test.ts fails on
+// another.
+export * from "@fragiola/data-grid";
 export {
     type CellInfo,
     type Column,
