@@ -1,7 +1,8 @@
 // After `ng-packagr` built `dist`: the package is packed from its own folder (`files: ["dist"]`,
 // the published exports in `publishConfig.exports`, as every package of the repo), so the
 // manifests ng-packagr writes into `dist` (the entry's, its secondary entries' and its
-// `.npmignore`) are not the published ones. They go, and the bundles are checked:
+// `.npmignore`) are not the published ones, and its copies of `LICENSE` and `README.md` would be
+// in the tarball twice. They go, and the bundles are checked:
 // they import nothing at run time but Angular, the core and the package itself (ng-packagr would
 // list `tslib`, which the partial compilation output never imports: ES2022 classes, no
 // decorators).
@@ -49,6 +50,9 @@ function main() {
     for (const file of [
         "package.json",
         ".npmignore",
+        // ng-packagr copies them from the package's folder, which the tarball has already
+        "LICENSE",
+        "README.md",
         ...ENTRIES.map((entry) => `${entry}/package.json`),
     ]) {
         rmSync(join(dist, file), { force: true });
@@ -69,7 +73,7 @@ function main() {
         }
     }
     console.log(
-        "check-dist: the manifests of dist removed, the bundles' imports checked",
+        "check-dist: the manifests and copies of dist removed, the bundles' imports checked",
     );
 }
 
