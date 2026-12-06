@@ -47,6 +47,9 @@ export class DataGridCell<TRow = unknown> {
         cellPartOf(this.grid.view(), this.dataGridCell() as CellInfo),
     );
 
+    /** whether it is edited: the same from view to view, so its content is not made again */
+    private readonly editing = computed(() => this.part().state.editing);
+
     /** the cell's state (`#cell="dataGridCell"`, then `cell.state().active`) (`undefined` on the first pass of a binding on its own element, before its input is set) */
     readonly state: Signal<CellState | undefined> = computed(() =>
         beforeInputs(undefined, () => this.part().state),
@@ -64,7 +67,7 @@ export class DataGridCell<TRow = unknown> {
     readonly content: Signal<DataGridNode> = computed(() => {
         const cell = this.dataGridCell() as CellInfo;
         const { column } = cell;
-        if (this.part().state.editing && column.renderEditCell) {
+        if (this.editing() && column.renderEditCell) {
             const props = cellEditOf(
                 this.grid.view(),
                 cell,
