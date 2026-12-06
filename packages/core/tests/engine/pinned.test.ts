@@ -227,6 +227,27 @@ describe("placement", () => {
         expect(a.style.transform).toBe("");
     });
 
+    it("places the pinned cells that register in a commit from one read of the scroll", () => {
+        const { body, scroll, scrollLeft, pinnedCell } = setup();
+        scrollLeft(40);
+        // a read of `scrollLeft` between style writes is a forced layout: counted, never timed
+        // (the fake viewport reads `scroll.left` for it)
+        let reads = 0;
+        const left = scroll.left;
+        Object.defineProperty(scroll, "left", {
+            get: () => {
+                reads += 1;
+                return left;
+            },
+        });
+        const cells = Array.from({ length: 80 }, (_, i) => pinnedCell(i % 2));
+        expect(reads).toBe(0);
+        // each where the scroll puts it: its offset less the layers' x
+        const [first, second] = cells;
+        expect(first?.style.left).toBe(`${-layerX(body)}px`);
+        expect(second?.style.left).toBe(`${100 - layerX(body)}px`);
+    });
+
     it("writes nothing for pinned cells while scrolling inside the rendered window", () => {
         const { view, body, scrollLeft, pinnedCell } = setup();
         const cells = [pinnedCell(0), pinnedCell(1)];

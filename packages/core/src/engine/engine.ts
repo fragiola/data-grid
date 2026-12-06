@@ -519,9 +519,17 @@ export function createDataGridEngine<
         return Math.abs(moved - physical) > 0.5 ? moved : undefined;
     }
 
+    /**
+     * the scroll from the inline start last read (`scrollX`): what a pinned cell registering is
+     * placed by, a read of the DOM for each one a forced layout each (a row of them mounts
+     * between style writes)
+     */
+    let scrolledX = 0;
+
     /** The viewport's scroll from its inline start: right to left, `scrollLeft` mirrored. */
     function scrollX(element: HTMLElement | null): number {
-        return element ? inlineSign(direction) * element.scrollLeft : 0;
+        scrolledX = element ? inlineSign(direction) * element.scrollLeft : 0;
+        return scrolledX;
     }
 
     /** the viewport's own direction as the page lays it out, last read (`readPageDirection`) */
@@ -2678,10 +2686,12 @@ export function createDataGridEngine<
                     );
                 }
             } else if (viewport && committed) {
+                // by the scroll last read, not the DOM's: a scroll since then is its event's,
+                // which places every pinned cell again
                 writeInset(
                     layer,
                     element,
-                    offsetX(committed, viewport),
+                    columnsX.layerOffset(committed.columnBase, scrolledX),
                     inlineStart(direction),
                     committed,
                     endPartFrom(committed),
