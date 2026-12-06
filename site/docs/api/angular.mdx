@@ -201,8 +201,12 @@ evaluates class bindings before the element's inputs), so read it with `?.`.
 | `[dataGridTemplate]` | a context type (`contextOf<…>()`) | that context |
 | `[dataGridBind]` | an injection function's `props()` | |
 
-Each attribute directive is exported as its name (`#row="dataGridRow"`) and has a `state()`
-signal. Scrolling renders nothing until the rendered window changes: the engine writes the
+Each part's attribute directive that has a state is exported as its name
+(`#row="dataGridRow"`) with a `state()` to read it: `[dataGridGrid]`, `[dataGridRow]`,
+`[dataGridCell]`, `[dataGridHeaderRow]`, `[dataGridHeaderCell]`, `[dataGridSummaryRow]`,
+`[dataGridSummaryCell]`, `[dataGridRowDragHandle]` and `[dataGridGroupLabel]`. The others (the
+root's and the features' root directives, `[dataGridBody]`, `[dataGridBind]`,
+`[dataGridTemplate]`, `[dataGridLocalRows]`) have no `state()`. Scrolling renders nothing until the rendered window changes: the engine writes the
 layers' offsets itself, and Angular never writes them.
 
 ## Injection functions
