@@ -1546,6 +1546,11 @@ A review checks:
 
 Every primitive follows the same rules. Tests enforce them; keep it that way.
 
+- **The main entry re-exports the whole core** (`export * from "@fragiola/data-grid"`, Epic #182),
+  as Vue's and Angular's: an app installs and imports one package. Only the columns' types are
+  declared over the core's of the same name (`Column`, `ColumnGroup`, `ColumnOrGroup`: the core's
+  with `ReactNode`); `tests/exports.test.ts` fails on another, and the features stay in their
+  entries (`scripts/check-features.ts`).
 - **`render`, never `asChild`.** `render={<table />}` merges the primitive's props into the
   element; `render={(props, state) => …}` receives them plus the state.
 - **`ref` is a plain prop** (React 19) and is merged with the primitive's own.
