@@ -2289,7 +2289,18 @@ export function createDataGridEngine<
             : null;
     }
 
+    /** a root released (unmounted, or hidden): the model's changes wait for `follow(true)` */
+    let following = true;
+
     const unsubscribeModel = model.subscribe(({ before, after }) => {
+        if (following) followCommit(before, after);
+    });
+
+    /** A committed change of the model: the features', the engine's, then what ends with it. */
+    function followCommit(
+        before: DataGridState<TRow, TNode>,
+        after: DataGridState<TRow, TNode>,
+    ) {
         state = after;
         // the features' own first (Epic #144: a range's presses and drag, a fill's source), so
         // the view the engine builds for the change shows theirs
@@ -2307,7 +2318,7 @@ export function createDataGridEngine<
                 after as DataGridState<unknown, unknown>,
             );
         }
-    });
+    }
 
     /** After a committed change of the model: the engine follows it (the features' before). */
     function followModel(
@@ -2466,6 +2477,28 @@ export function createDataGridEngine<
     // ── the adapter ──────────────────────────────────────────────────────────
 
     const adapter: EngineAdapter<TRow, TNode> = {
+        follow(on) {
+            if (following === on) return;
+            following = on;
+            const before = state;
+            const after = model.state;
+            if (!on || after === before) return;
+            // what changed meanwhile, as one change; which rows did is not known: all of them
+            followCommit(
+                before,
+                after.rowsChanged === before.rowsChanged
+                    ? after
+                    : {
+                          ...after,
+                          rowsChanged: {
+                              revision: after.rowsChanged.revision,
+                              start: 0,
+                              end: after.rowCount,
+                          },
+                      },
+            );
+            state = after;
+        },
         attach(element) {
             if (viewport === element && detachViewport) return detachViewport;
             detachViewport?.();

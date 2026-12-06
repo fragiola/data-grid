@@ -1837,7 +1837,13 @@ an adapter, look here; if two adapters would write it, it moves here.
 
 - `root.ts`: `bindGridRoot(options)` creates the model and the engine from a root's props, binds
   the controlled pieces (`bindControlled`, `controlled.ts`), maps the props onto commands and
-  tells the engine's events; the adapter renders and calls `sync()` after each render.
+  tells the engine's events; the adapter renders and calls `sync()` after each render. **A root
+  that unmounts releases what it bound** (Epic #182): `destroy()` in Vue (`onScopeDispose`) and
+  Angular (`onDestroy`): the props are no longer asked nor told, the engine is destroyed; React
+  cannot tell an unmount from effects cleaned up to run again (StrictMode, a hidden Activity),
+  so its first layout effect calls `rearm()` and its cleanup `release()`: the same silence, the
+  engine pausing (`engine.adapter.follow(false)`) and catching up when rearmed. A model an app
+  kept past the unmount still runs commands; no callback of that root fires, no view is built.
   `GRID_ROOT_PROPS` lists the core's root props (`GridRootProps`), `withoutRootProps(props,
   features)` leaves what goes on the element (the installed features' props off too).
 - `props.ts`: each part's props and state, whatever the framework (`rootPropsOf`,

@@ -7,6 +7,7 @@ import {
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { describe, expect, it, vi } from "vitest";
+import { DataGridNavigation } from "../src/navigation";
 import {
     type Column,
     createDataGridRef,
@@ -158,6 +159,32 @@ describe("gridRef", () => {
         });
         fixture.destroy();
         expect(gridRef?.current).toBeNull();
+    });
+
+    it("releases a destroyed root: a model the app kept tells it nothing, its view stays", async () => {
+        const onActivePositionChange = vi.fn();
+        @Component({
+            imports: [DATA_GRID, DataGridNavigation],
+            changeDetection: ChangeDetectionStrategy.OnPush,
+            providers: [{ provide: GRID_REF, useFactory: appRef }],
+            template: `<div dataGridRoot dataGridNavigation (activePositionChange)="changed($event)" [rows]="rows" [columns]="columns" [rowHeight]="20" [features]="features" [gridRef]="gridRef">${PARTS}</div>`,
+        })
+        class Told {
+            readonly gridRef = inject(GRID_REF);
+            readonly features = TEST_FEATURES;
+            readonly rows = people;
+            readonly columns = columns;
+            readonly changed = onActivePositionChange;
+        }
+        const { fixture } = await render(Told);
+        const kept = latestRef?.current;
+        if (!kept) throw new Error("no grid");
+        fixture.destroy();
+        const shown = kept.engine.adapter.getView();
+        kept.model.run("active-position.set", { rowIndex: 3, columnIndex: 0 });
+        expect(kept.model.state.activePosition?.rowIndex).toBe(3);
+        expect(onActivePositionChange).not.toHaveBeenCalled();
+        expect(kept.engine.adapter.getView()).toBe(shown);
     });
 
     it("is the same object across renders", async () => {

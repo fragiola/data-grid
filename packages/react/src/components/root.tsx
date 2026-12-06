@@ -95,6 +95,14 @@ export function Root<TRow, const TFeatures extends DataGridFeatures = []>(
     });
     const { context } = grid;
     const { engine } = context;
+    // unmounted, the root is released: a model the app kept no longer asks nor tells its props,
+    // and its engine stops following it. React cannot tell an unmount from effects it cleans up
+    // to run again (StrictMode, a hidden Activity): back, the root is rearmed, the engine
+    // catching up. First of the root's effects: rearmed before the props follow
+    useLayoutEffect(() => {
+        grid.root.rearm();
+        return grid.root.release;
+    }, [grid]);
     // before paint; the components that follow the ref (useRowWindow(gridRef), …) are told
     useLayoutEffect(
         () => (gridRef ? attachGridRef(gridRef, context) : undefined),

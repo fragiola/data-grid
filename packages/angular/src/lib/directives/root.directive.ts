@@ -254,7 +254,9 @@ export class DataGridRoot<TRow = unknown> {
                 this.draftTick.update((n) => n + 1);
                 this.renderSoon();
             });
-            this.teardown.push(stopView, stopDraft);
+            // destroyed: a model the app kept no longer asks nor tells this root's inputs, and
+            // its engine is destroyed (last: the teardown runs in reverse)
+            this.teardown.push(root.destroy, stopView, stopDraft);
         }
         return this.bound;
     }
