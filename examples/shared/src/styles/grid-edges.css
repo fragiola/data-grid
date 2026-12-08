@@ -13,7 +13,12 @@
       bottom summary rows at the bottom. A part that is not at the edge (columns narrower than the
       view, rows shorter than it) paints them outside the grid, which clips them (`overflow: clip`).
    2. Those pinned cells clip their content a few pixels out (`overflow-clip-margin`), so their
-      own clip (a cell's text is cut at its edge) leaves that cover alone.
+      own clip (a cell's text is cut at its edge) leaves that cover alone. WebKit has no
+      `overflow-clip-margin` (`CSS.supports` is false): there the cell's clip cut its cover at its
+      border, and the cells scrolling under the first pinned column showed at the start edge
+      (#168). Where it is missing, `clip-path: inset(-3px)` cuts the cell the same few pixels out
+      instead (`overflow: visible`). Only there: in Chromium a clip path makes the pinned cell a
+      layer of its own, which blends a sliver into the edge at a fractional scroll.
    3. The grid is drawn as one surface before the frame's rounded corners clip it
       (`clip-path: inset(0)`, which cuts nothing): with a radius, Chromium clips each sticky
       layer on its own at the fraction, and the rows still show at the top edge under the header.
@@ -65,4 +70,14 @@
 [data-grid-part="cell"][data-pinned="end"]:not(:has(~ [data-pinned="end"])) {
     overflow: clip;
     overflow-clip-margin: 3px;
+}
+
+@supports not (overflow-clip-margin: 3px) {
+    [data-grid-part="cell"][data-pinned="start"][data-column-index="0"],
+    [data-grid-part="cell"][data-pinned="end"]:not(
+        :has(~ [data-pinned="end"])
+    ) {
+        overflow: visible;
+        clip-path: inset(-3px);
+    }
 }
