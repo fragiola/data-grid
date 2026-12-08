@@ -95,6 +95,15 @@ their own background, and the viewport clips the rest:
     overflow: clip;
     overflow-clip-margin: 3px;
 }
+
+/* Safari has no overflow-clip-margin: its clip would cut the cover, so a clip path cuts instead */
+@supports not (overflow-clip-margin: 3px) {
+    [data-grid-part="cell"][data-pinned="start"][data-column-index="0"],
+    [data-grid-part="cell"][data-pinned="end"]:not(:has(~ [data-pinned="end"])) {
+        overflow: visible;
+        clip-path: inset(-3px);
+    }
+}
 ```
 
 The examples share this stylesheet (`examples/shared/src/styles/grid-edges.css`). It needs the
