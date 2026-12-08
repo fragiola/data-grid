@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/810dc20c-59a8-4849-b1ce-af799c7e4cde
+
 # Data Grid
 
 A headless data grid for millions of cells. It ships behaviour, accessibility and composable
